@@ -15,7 +15,7 @@ dev/.env.prod.docker-compose
 .env.production
 
 # Additional Celery Beat files
-celerybeat-schedule.*
+celerybeat-schedule*
 
 # Created by https://www.toptal.com/developers/gitignore/api/django,terraform,vuejs
 # Edit at https://www.toptal.com/developers/gitignore?templates=django,terraform,vuejs
