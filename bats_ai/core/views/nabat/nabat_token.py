@@ -3,10 +3,12 @@ from __future__ import annotations
 import logging
 
 from django.conf import settings
-from django.http import JsonResponse
+from django.http import HttpRequest, JsonResponse
+from ninja import Form, Router, Schema
 import requests
 
 logger = logging.getLogger(__name__)
+router = Router()
 
 
 def request_nabat_tokens(grant: dict[str, str]) -> JsonResponse:
@@ -45,3 +47,21 @@ def request_nabat_tokens(grant: dict[str, str]) -> JsonResponse:
     except Exception:
         logger.exception("Keycloak %s token request failed", grant_type)
         return JsonResponse({"error": "Keycloak token exchange failed"}, status=500)
+
+
+class NABatTokenRefreshSchema(Schema):
+    refresh_token: str
+
+
+@router.post("/refresh", auth=None)
+def refresh_nabat_tokens(request: HttpRequest, payload: Form[NABatTokenRefreshSchema]):
+    """Exchange a NABat refresh token for a new access token (and possibly a new refresh token).
+
+    The refresh token itself is the credential here, so no other auth is required. It's
+    taken from the form body rather than a query parameter so it never lands in access
+    logs. If Keycloak rotates refresh tokens, the response carries a new one and the old
+    one stops working, so the caller must replace both tokens.
+    """
+    return request_nabat_tokens(
+        {"grant_type": "refresh_token", "refresh_token": payload.refresh_token}
+    )
