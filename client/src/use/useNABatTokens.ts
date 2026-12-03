@@ -1,8 +1,9 @@
-import { onBeforeUnmount, onMounted, readonly, ref } from "vue";
+import { onBeforeUnmount, onMounted, readonly, ref, watch } from "vue";
 import { isAxiosError } from "axios";
 import { axiosInstance } from "../api/api";
 import { postNABatTokenRefresh } from "../api/NABatApi";
 import { NABAT_PATH_REGEX } from "../constants";
+import { usePrompt } from "./prompt-service";
 import { decodeJWT } from "./useJWTToken";
 
 // Refresh this long before the access token expires (capped at half its lifetime, so a
@@ -153,13 +154,28 @@ function stopAutoRefresh() {
 }
 
 /**
- * Keep the NABat tokens fresh while the calling component is mounted. Returns a flag
- * that becomes true if the tokens can no longer be refreshed.
+ * Keep the NABat tokens fresh while the calling component is mounted, and tell the
+ * user if they can no longer be refreshed. Must be called from a component's setup.
  */
 export function useNABatTokenAutoRefresh() {
+  const { prompt } = usePrompt();
+  watch(
+    nabatSessionEnded,
+    async (ended) => {
+      if (ended) {
+        await prompt({
+          title: "NABat Session Ended",
+          text: [
+            "Your NABat login has expired, so BatAI can no longer load or save NABat data.",
+            "Re-open BatAI from NABat to continue.",
+          ],
+        });
+      }
+    },
+    { immediate: true },
+  );
   onMounted(startAutoRefresh);
   onBeforeUnmount(stopAutoRefresh);
-  return { nabatSessionEnded };
 }
 
 export default function useNABatTokens() {
