@@ -89,6 +89,25 @@ async function postNABatFileListAuth(
   return response.data;
 }
 
+export interface NABatTokenResponse {
+  access_token: string;
+  // Keycloak may omit this if it doesn't issue a new refresh token on refresh.
+  refresh_token?: string;
+  expires_in: number;
+  refresh_expires_in?: number;
+}
+
+// The refresh token goes in the form body rather than the URL so it stays out of logs.
+async function postNABatTokenRefresh(refreshToken: string) {
+  const formData = new FormData();
+  formData.append("refresh_token", refreshToken);
+  const response = await axiosInstance.post<NABatTokenResponse>(
+    "nabat/token/refresh",
+    formData,
+  );
+  return response.data;
+}
+
 export interface NABatFileListQueueResponse {
   fileListId: number;
   queuedTaskIds: Record<string, string>;
@@ -365,6 +384,7 @@ export {
   postNABatAuth,
   postNABatRecording,
   postNABatFileListAuth,
+  postNABatTokenRefresh,
   postNABatFileListCreate,
   getNABatFileList,
   postNABatFileListQueue,
