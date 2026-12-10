@@ -4,7 +4,7 @@ import { axiosInstance } from "../api/api";
 import { postNABatTokenRefresh } from "../api/NABatApi";
 import { NABAT_PATH_REGEX } from "../constants";
 import { usePrompt } from "./prompt-service";
-import { decodeJWT } from "./useJWTToken";
+import { decodeJWT } from "@/utils/jwt";
 
 // Refresh this long before the access token expires (capped at half its lifetime, so a
 // very short-lived token doesn't trigger a refresh as soon as it's issued).
