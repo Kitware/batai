@@ -2,6 +2,7 @@
 import { defineComponent, onMounted, ref, type Ref } from "vue";
 import { useRouter } from "vue-router";
 import useNABatFileListQueue from "@/use/useNABatFileListQueue";
+import { useNABatTokenAutoRefresh } from "@/use/useNABatTokens";
 
 // Mirrors NABatRecording.vue's poll-then-redirect pattern: creates the list
 // (or re-verifies access to an already-created one), waits for its first item
@@ -15,6 +16,7 @@ export default defineComponent({
     },
   },
   setup(props) {
+    useNABatTokenAutoRefresh();
     const router = useRouter();
     const { createFileListAndWaitForFirst } = useNABatFileListQueue();
     const loading = ref(true);

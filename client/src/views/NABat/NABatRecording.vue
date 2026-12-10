@@ -1,21 +1,12 @@
 <script lang="ts">
-import {
-  defineComponent,
-  ref,
-  onMounted,
-  onUnmounted,
-  type Ref,
-  watch,
-} from "vue";
+import { defineComponent, ref, onMounted, onUnmounted, type Ref } from "vue";
 import { getProcessingTaskDetails } from "@api/api";
 import {
   type NABatRecordingDataResponse,
   postNABatRecording,
 } from "@api/NABatApi";
 import { useRouter } from "vue-router";
-import { usePrompt } from "@use/prompt-service";
-import { useJWTToken } from "@use/useJWTToken";
-import useNABatTokens from "@/use/useNABatTokens";
+import { useNABatTokenAutoRefresh } from "@/use/useNABatTokens";
 
 export default defineComponent({
   props: {
@@ -29,9 +20,7 @@ export default defineComponent({
     },
   },
   setup(props) {
-    const { prompt } = usePrompt();
-    const secondsWarning = 60;
-    const { nabatApiToken } = useNABatTokens();
+    useNABatTokenAutoRefresh();
     const errorMessage: Ref<string | null> = ref(null);
     const additionalErrors: Ref<string[]> = ref([]);
     const loading = ref(true);
@@ -117,27 +106,6 @@ export default defineComponent({
         timeoutId = null;
       }
     });
-
-    const { shouldWarn } = useJWTToken({
-      token: nabatApiToken.value,
-      warningSeconds: secondsWarning,
-    });
-
-    watch(
-      shouldWarn,
-      async () => {
-        if (shouldWarn.value) {
-          await prompt({
-            title: "API Token Expiration",
-            text: [
-              `The Api Token will expire in less than ${secondsWarning} seconds`,
-              "The Refresh option will be added in the future",
-            ],
-          });
-        }
-      },
-      { immediate: true },
-    );
 
     return {
       errorMessage,
