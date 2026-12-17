@@ -26,6 +26,7 @@ from bats_ai.core.tasks.nabat.nabat_data_retrieval import (
     expire_stale_nabat_processing_tasks,
     is_nabat_recording_processed,
 )
+from bats_ai.core.views.nabat.nabat_token import request_nabat_tokens
 
 # Real (not TYPE_CHECKING) import: pydantic needs this at runtime to build NABatPulseMetadataSchema.
 from bats_ai.core.views.recording import PulseMetadataSlopesSchema
@@ -227,31 +228,13 @@ def authorize_nabat_requests(request: HttpRequest, payload: Form[NABatAuthorizat
     if payload.iss != settings.BATAI_NABAT_OIDC_ISSUER:
         return JsonResponse({"error": "Unexpected issuer"}, status=400)
 
-    try:
-        redirect_url = _reconstruct_redirect_url(payload.surveyEventId, payload.recordingId)
-        response = requests.post(
-            f"{settings.BATAI_NABAT_OIDC_BASE_URL}/protocol/openid-connect/token",
-            data={
-                "grant_type": "authorization_code",
-                "client_id": settings.BATAI_NABAT_OIDC_CLIENT_ID,
-                "client_secret": settings.BATAI_NABAT_OIDC_CLIENT_SECRET,
-                "redirect_uri": redirect_url,
-                "code": payload.code,
-            },
-            timeout=30,
-        )
-        response_json = response.json()
-        if response.status_code != 200:
-            logger.error(
-                "Keycloak token exchange rejected: %s - %s", response.status_code, response.text
-            )
-            return JsonResponse(
-                {"error": "Keycloak token exchange failed."}, status=response.status_code
-            )
-        return JsonResponse(response_json, status=200)
-    except Exception:
-        logger.exception("Keycloak token exchange failed")
-        return JsonResponse({"error": "Keycloak token exchange failed"}, status=500)
+    return request_nabat_tokens(
+        {
+            "grant_type": "authorization_code",
+            "redirect_uri": _reconstruct_redirect_url(payload.surveyEventId, payload.recordingId),
+            "code": payload.code,
+        }
+    )
 
 
 @router.post("/", auth=None)

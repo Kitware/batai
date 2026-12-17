@@ -21,6 +21,7 @@ from bats_ai.core.tasks.nabat.nabat_data_retrieval import (
     is_nabat_recording_processed,
 )
 from bats_ai.core.views.nabat.nabat_recording import decode_jwt, get_auth_header
+from bats_ai.core.views.nabat.nabat_token import request_nabat_tokens
 
 logger = logging.getLogger(__name__)
 router = Router()
@@ -77,10 +78,10 @@ def _reconstruct_file_list_redirect_url(file_list_id):
     return f"{url_root}/nabat/file-list/auth/?fileListId={file_list_id}"
 
 
-# Parallel to nabat_recording.authorize_nabat_requests, duplicated rather than shared
-# since the two differ only in how the redirect_uri is reconstructed (fileListId vs.
-# recordingId/surveyEventId) - that has to match exactly what NABat signed the auth
-# code against, so it's tied to the specific frontend route for each flow.
+# Parallel to nabat_recording.authorize_nabat_requests. The two differ only in how the
+# redirect_uri is reconstructed (fileListId vs. recordingId/surveyEventId) - that has to
+# match exactly what NABat signed the auth code against, so it's tied to the specific
+# frontend route for each flow.
 @router.post("/authorize", auth=None)
 def authorize_nabat_file_list_requests(
     request: HttpRequest, payload: Form[NABatFileListAuthorizationSchema]
@@ -88,33 +89,13 @@ def authorize_nabat_file_list_requests(
     if payload.iss != settings.BATAI_NABAT_OIDC_ISSUER:
         return JsonResponse({"error": "Unexpected issuer"}, status=400)
 
-    redirect_url = _reconstruct_file_list_redirect_url(payload.fileListId)
-    data = {
-        "grant_type": "authorization_code",
-        "client_id": settings.BATAI_NABAT_OIDC_CLIENT_ID,
-        "client_secret": settings.BATAI_NABAT_OIDC_CLIENT_SECRET,
-        "redirect_uri": redirect_url,
-        "code": payload.code,
-    }
-
-    try:
-        response = requests.post(
-            f"{settings.BATAI_NABAT_OIDC_BASE_URL}/protocol/openid-connect/token",
-            data=data,
-            timeout=30,
-        )
-        response_json = response.json()
-        if response.status_code != 200:
-            logger.error(
-                "Keycloak token exchange rejected: %s - %s", response.status_code, response.text
-            )
-            return JsonResponse(
-                {"error": "Keycloak token exchange failed."}, status=response.status_code
-            )
-        return JsonResponse(response_json, status=200)
-    except Exception:
-        logger.exception("Keycloak token exchange failed")
-        return JsonResponse({"error": "Keycloak token exchange failed"}, status=500)
+    return request_nabat_tokens(
+        {
+            "grant_type": "authorization_code",
+            "redirect_uri": _reconstruct_file_list_redirect_url(payload.fileListId),
+            "code": payload.code,
+        }
+    )
 
 
 class NABatFileListCreateSchema(Schema):

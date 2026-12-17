@@ -23,7 +23,7 @@ import {
 import RecordingAnnotationDetails from "./RecordingAnnotationDetails.vue";
 import useState from "@use/useState";
 import useNABatTokens from "@/use/useNABatTokens";
-import { decodeJWT } from "../use/useJWTToken";
+import { decodeJWT } from "@/utils/jwt";
 export default defineComponent({
   name: "AnnotationList",
   components: {

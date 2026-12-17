@@ -10,7 +10,7 @@ import SpectrogramViewer from "@components/SpectrogramViewer.vue";
 import { spectroXToTime, type SpectroInfo } from "@components/geoJS/geoJSUtils";
 import ThumbnailViewer from "@components/ThumbnailViewer.vue";
 import useState from "@use/useState";
-import useNABatTokens from "@/use/useNABatTokens";
+import { useNABatTokenAutoRefresh } from "@/use/useNABatTokens";
 import usePulseMetadata from "@/use/usePulseMetadata";
 import ColorSchemeDialog from "@components/ColorSchemeDialog.vue";
 import TransparencyFilterControl from "@/components/TransparencyFilterControl.vue";
@@ -19,8 +19,6 @@ import SpectrogramImageContentMenu from "@/components/SpectrogramImageContentMen
 import RecordingInfoDialog from "@components/RecordingInfoDialog.vue";
 import RecordingAnnotations from "@components/RecordingAnnotations.vue";
 import NABatFileListSidebar from "@components/NABat/NABatFileListSidebar.vue";
-import { usePrompt } from "@use/prompt-service";
-import { useJWTToken } from "@use/useJWTToken";
 
 export default defineComponent({
   name: "Spectrogram",
@@ -65,19 +63,13 @@ export default defineComponent({
       fixedAxes,
       toggleFixedAxes,
     } = useState();
-    const { nabatApiToken } = useNABatTokens();
+    useNABatTokenAutoRefresh();
     const {
       clearPulseMetadata,
       viewPulseMetadataLayer,
       loadNabatPulseMetadata,
       pulseMetadataList,
     } = usePulseMetadata();
-    const secondsWarning = 60;
-    const { prompt } = usePrompt();
-    const { shouldWarn } = useJWTToken({
-      token: nabatApiToken.value,
-      warningSeconds: secondsWarning,
-    });
     const images: Ref<HTMLImageElement[]> = ref([]);
     const maskImages: Ref<HTMLImageElement[]> = ref([]);
     const spectroInfo: Ref<SpectroInfo | undefined> = ref();
@@ -260,22 +252,6 @@ export default defineComponent({
     const toggleCompressedOverlay = () => {
       viewCompressedOverlay.value = !viewCompressedOverlay.value;
     };
-
-    watch(
-      shouldWarn,
-      async () => {
-        if (shouldWarn.value && nabatApiToken.value) {
-          await prompt({
-            title: "API Token Expiration",
-            text: [
-              `The Api Token will expire in less than ${secondsWarning} seconds`,
-              "The Refresh option will be added in the future",
-            ],
-          });
-        }
-      },
-      { immediate: true },
-    );
 
     return {
       errorMessage,
