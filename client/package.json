@@ -34,7 +34,7 @@
   },
   "devDependencies": {
     "@sentry/vite-plugin": "5.4.0",
-    "@tsconfig/node24": "24.0.5",
+    "@tsconfig/node26": "26.0.0",
     "@types/geojson": "7946.0.16",
     "@types/lodash": "4.17.25",
     "@types/node": "25.6.0",
