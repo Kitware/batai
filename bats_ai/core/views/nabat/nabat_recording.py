@@ -11,9 +11,9 @@ from django.http import Http404, HttpRequest, JsonResponse
 from django.shortcuts import get_object_or_404
 from ninja import Form, Schema
 from ninja.pagination import RouterPaginated
-from oauth2_provider.models import AccessToken
 import requests
 
+from bats_ai.core.auth import authenticate_access_token
 from bats_ai.core.models import ProcessingTask, Species
 from bats_ai.core.models.nabat import (
     NABatCompressedSpectrogram,
@@ -37,15 +37,11 @@ router = RouterPaginated()
 
 
 def admin_auth(request):
-    if request.user.is_anonymous:
-        token = request.headers.get("Authorization", "").replace("Bearer ", "")
-        if len(token) > 0:
-            try:
-                access_token = AccessToken.objects.get(token=token)
-            except AccessToken.DoesNotExist:
-                access_token = None
-            if access_token and access_token.user and not access_token.user.is_anonymous:
-                request.user = access_token.user
+    """Attach the BatAI user, if any, without denying anyone.
+
+    Every endpoint using this must do its own authorization, via `get_email_if_authorized`.
+    """
+    authenticate_access_token(request)
     return True
 
 
