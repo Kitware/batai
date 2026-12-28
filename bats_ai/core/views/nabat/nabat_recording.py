@@ -307,6 +307,10 @@ def generate_nabat_recording(  # noqa: PLR0911
 def get_spectrogram(request: HttpRequest, pk: int):
     nabat_recording = get_object_or_404(NABatRecording, pk=pk)
 
+    email_or_response = get_email_if_authorized(request, nabat_recording.recording_id)
+    if isinstance(email_or_response, JsonResponse):
+        return email_or_response
+
     spectrogram = nabat_recording.spectrograms.latest("created")
 
     compressed = nabat_recording.compressed_spectrograms.order_by("-created").first()
