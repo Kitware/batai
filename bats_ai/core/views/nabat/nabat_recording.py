@@ -234,10 +234,18 @@ def authorize_nabat_requests(request: HttpRequest, payload: Form[NABatAuthorizat
 
 
 @router.post("/", auth=None)
-def generate_nabat_recording(  # noqa: PLR0911
+def generate_nabat_recording(
     request: HttpRequest,
     payload: Form[NABatRecordingGenerateSchema],
 ):
+    api_token = get_auth_header(request)
+    if not api_token:
+        return JsonResponse({"error": "Missing or invalid Authorization header"}, status=401)
+    # Check access to the recording before revealing or changing any processing state
+    email_or_response = get_email_if_authorized(request, payload.recordingId)
+    if isinstance(email_or_response, JsonResponse):
+        return email_or_response
+
     # So a task the worker killed doesn't count as in flight forever.
     expire_stale_nabat_processing_tasks([payload.recordingId])
     existing_task = ProcessingTask.objects.filter(
@@ -255,10 +263,6 @@ def generate_nabat_recording(  # noqa: PLR0911
             status=409,
         )
 
-    nabat_recording = NABatRecording.objects.filter(recording_id=payload.recordingId)
-    api_token = get_auth_header(request)
-    if not api_token:
-        return JsonResponse({"error": "Missing or invalid Authorization header"}, status=401)
     if not is_nabat_recording_processed(payload.recordingId):
         # use a task to start downloading the file using the API key and generate the
         # spectrograms - this also retries a recording whose previous processing failed,
@@ -268,35 +272,9 @@ def generate_nabat_recording(  # noqa: PLR0911
             payload.recordingId, payload.surveyEventId, api_token
         )
         return {"taskId": task_id}
-    # we want to check the api token and make sure the user has access to the file
-    # before returning it
-    recording_id = payload.recordingId
-    headers = {"Authorization": f"Bearer {api_token}", "Content-Type": "application/json"}
-    batch_query = QUERY % {
-        "acoustic_file_id": recording_id,
-    }
-    try:
-        response = requests.post(
-            settings.BATAI_NABAT_API_URL, json={"query": batch_query}, headers=headers, timeout=30
-        )
-        logger.info(response.json())
-    except Exception:
-        return JsonResponse(response.json(), status=500)
 
-    if response.status_code == 200:
-        try:
-            batch_data = response.json()
-            logger.info(batch_data)
-            if batch_data["data"]["presignedUrlFromAcousticFile"] is None:
-                return JsonResponse({"error": "Recording not found or access denied"}, status=404)
-            else:
-                return {"recordingId": nabat_recording.first().pk}
-        except (KeyError, TypeError, json.JSONDecodeError) as e:
-            logger.exception("Error processing batch data")
-            return JsonResponse({"error": f"Error with API Request: {e}"}, status=500)
-    else:
-        logger.error("Failed to fetch data: %s, %s", response.status_code, response.text)
-        return JsonResponse(response.json(), status=500)
+    nabat_recording = get_object_or_404(NABatRecording, recording_id=payload.recordingId)
+    return {"recordingId": nabat_recording.pk}
 
 
 @router.get("/{pk}/spectrogram", auth=admin_auth)

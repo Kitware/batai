@@ -29,6 +29,7 @@ from bats_ai.core.tasks.nabat.nabat_data_retrieval import (
     is_nabat_recording_processed,
     nabat_recording_initialize,
 )
+from bats_ai.core.views.nabat import nabat_recording as nabat_recording_views
 from bats_ai.core.views.nabat.nabat_recording import (
     NABatRecordingGenerateSchema,
     generate_nabat_recording,
@@ -498,6 +499,10 @@ def test_opening_recording_bypasses_retry_cap(rf, mocker, django_capture_on_comm
         _task_with_status(ERROR, code=FailureCode.TIME_LIMIT, age=timedelta(hours=1))
     assert has_exhausted_nabat_retries(RECORDING_ID)
     apply_async = mocker.patch.object(nabat_recording_initialize, "apply_async")
+    # Access to the recording is covered by test_nabat_recording_access
+    mocker.patch.object(
+        nabat_recording_views, "get_email_if_authorized", return_value="member@example.com"
+    )
     request = rf.post("/", HTTP_AUTHORIZATION="Bearer fake-token")
 
     with django_capture_on_commit_callbacks(execute=True):
