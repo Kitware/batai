@@ -5,7 +5,8 @@ import logging
 from celery.result import AsyncResult
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from ninja import Router
+from ninja import Router, Status
+from ninja.errors import HttpError
 
 from bats_ai.core.models import ProcessingTask
 
@@ -29,12 +30,15 @@ def task_details(request, task_id: str):
     return {"task": task.name, "celery_data": celery_data}
 
 
-@router.post("/{task_id}/cancel")
-def cancel_task(request, task_id: str):
+@router.post("/{task_id}/cancel", response={202: dict})
+def cancel_task(request, task_id: int):
+    # Tasks don't record who started them, so only admins can cancel them
+    if not request.user.is_superuser:
+        raise HttpError(403, "Permission denied.")
     task = get_object_or_404(ProcessingTask, pk=task_id)
     with transaction.atomic():
         task.delete()
         celery_task = AsyncResult(task.celery_id)
         if celery_task:
             celery_task.revoke(terminate=True)
-        return {"message": "Task successfully canceled."}, 202
+        return Status(202, {"message": "Task successfully canceled."})
