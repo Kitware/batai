@@ -3,24 +3,16 @@ from __future__ import annotations
 import logging
 
 from ninja import NinjaAPI
-from oauth2_provider.models import AccessToken
 
 from bats_ai.core import views
+from bats_ai.core.auth import authenticate_access_token
 from bats_ai.core.views import nabat
 
 logger = logging.getLogger(__name__)
 
 
 def global_auth(request):
-    if request.user.is_anonymous:
-        token = request.headers.get("Authorization", "").replace("Bearer ", "")
-        if len(token) > 0:
-            try:
-                access_token = AccessToken.objects.get(token=token)
-            except AccessToken.DoesNotExist:
-                access_token = None
-            if access_token and access_token.user and not access_token.user.is_anonymous:
-                request.user = access_token.user
+    authenticate_access_token(request)
     user = request.user
     return (not user.is_anonymous) and (user.profile.verified or user.is_superuser)
 
