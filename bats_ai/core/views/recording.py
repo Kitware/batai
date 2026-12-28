@@ -13,6 +13,7 @@ from django.db.models import Count, Exists, OuterRef, Prefetch, Q, QuerySet
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from ninja import File, Form, Query, Schema
+from ninja.errors import HttpError
 
 # Django-Ninja accesses additional params directly, so we need to ignore the type checker.
 from ninja.files import UploadedFile  # noqa: TC002
@@ -304,6 +305,12 @@ class UpdateSequenceAnnotationSchema(Schema):
     end_time: float = None
     type: str | None = None
     comments: str | None = None
+
+
+def _check_can_view_recording(request: HttpRequest, recording: Recording) -> None:
+    """Raise a 403 unless the user owns the recording, it's public, or the user is an admin."""
+    if not (recording.owner_id == request.user.pk or recording.public or request.user.is_superuser):
+        raise HttpError(403, "Permission denied.")
 
 
 @router.post("/")
@@ -663,8 +670,8 @@ def get_unsubmitted_neighbors(
 
 @router.get("/{pk}/")
 def get_recording(request: HttpRequest, pk: int):
-    # Filter recordings based on the owner's id or public=True
     try:
+        _check_can_view_recording(request, Recording.objects.get(pk=pk))
         recordings = (
             Recording.objects.filter(pk=pk)
             .annotate(tags_text=ArrayAgg("tags__text", filter=Q(tags__text__isnull=False)))
@@ -746,6 +753,7 @@ def get_recording_annotations(request: HttpRequest, recording_id: int):
 @router.get("/{pk}/spectrogram")
 def get_spectrogram(request: HttpRequest, pk: int):
     recording = get_object_or_404(Recording, pk=pk)
+    _check_can_view_recording(request, recording)
 
     spectrogram = recording.spectrograms.latest("created")
     compressed = recording.compressed_spectrograms.order_by("-created").first()
@@ -816,6 +824,7 @@ def get_spectrogram(request: HttpRequest, pk: int):
 @router.get("/{pk}/spectrogram/compressed")
 def get_spectrogram_compressed(request: HttpRequest, pk: int):
     recording = get_object_or_404(Recording, pk=pk)
+    _check_can_view_recording(request, recording)
     compressed_spectrogram = (
         CompressedSpectrogram.objects.filter(recording=pk).order_by("-created").first()
     )
