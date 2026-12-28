@@ -7,7 +7,7 @@ from typing import Any
 
 from django.conf import settings
 from django.db.models import Q
-from django.http import HttpRequest, JsonResponse
+from django.http import Http404, HttpRequest, JsonResponse
 from django.shortcuts import get_object_or_404
 from ninja import Form, Schema
 from ninja.pagination import RouterPaginated
@@ -462,20 +462,34 @@ def get_nabat_recording_annotation(
     ]
 
 
+def _get_annotation_if_authorized(
+    request: HttpRequest, annotation_pk: int
+) -> NABatRecordingAnnotation | JsonResponse:
+    """Return an annotation if the requester can access the recording it belongs to.
+
+    Annotations created by a different user are treated as not found.
+    """
+    annotation = get_object_or_404(
+        NABatRecordingAnnotation.objects.select_related("nabat_recording"), pk=annotation_pk
+    )
+
+    email_or_response = get_email_if_authorized(request, annotation.nabat_recording.recording_id)
+    if isinstance(email_or_response, JsonResponse):
+        return email_or_response
+
+    if annotation.user_email is not None and annotation.user_email != email_or_response:
+        raise Http404
+    return annotation
+
+
 @router.get("recording-annotation/{pk}", auth=admin_auth, response=NABatRecordingAnnotationSchema)
 def get_recording_annotation(
     request: HttpRequest,
     pk: int,
 ):
-    email_or_response = get_email_if_authorized(request, recording_pk=pk)
-    if isinstance(email_or_response, JsonResponse):
-        return email_or_response
-    user_email = email_or_response  # safe to use
-
-    annotation = get_object_or_404(NABatRecordingAnnotation, pk=pk)
-
-    if user_email:
-        annotation = annotation.filter(Q(user_email=user_email) | Q(user_email__isnull=True))
+    annotation = _get_annotation_if_authorized(request, pk)
+    if isinstance(annotation, JsonResponse):
+        return annotation
 
     return NABatRecordingAnnotationSchema.from_orm(annotation).dict()
 
@@ -489,14 +503,9 @@ def get_recording_annotation_details(
     request: HttpRequest,
     pk: int,
 ):
-    email_or_response = get_email_if_authorized(request, recording_pk=pk)
-    if isinstance(email_or_response, JsonResponse):
-        return email_or_response
-    user_email = email_or_response  # safe to use
-
-    annotation = get_object_or_404(
-        NABatRecordingAnnotation, Q(pk=pk) & (Q(user_email=user_email) | Q(user_email__isnull=True))
-    )
+    annotation = _get_annotation_if_authorized(request, pk)
+    if isinstance(annotation, JsonResponse):
+        return annotation
 
     return NABatRecordingAnnotationDetailsSchema.from_orm(annotation).dict()
 
