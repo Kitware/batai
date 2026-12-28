@@ -213,6 +213,9 @@ class AnnotationExportRequest(Schema):
     "/export",
 )
 def export_annotations(request: HttpRequest, filters: AnnotationExportRequest):
+    if not request.user.is_authenticated or not request.user.is_superuser:
+        return JsonResponse({"error": "Permission denied"}, status=403)
+
     export = ExportedAnnotationFile.objects.create(
         filters_applied=filters.dict(),
         status="pending",
